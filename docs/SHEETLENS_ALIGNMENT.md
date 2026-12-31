@@ -151,7 +151,7 @@
 | `useGridNavigation.ts` | 把光标滚入视野、按名称框跳转、选区改变后导航 | `views/excel/geometry.rs::ensure_selection_visible`、`app.rs::jump_to` | 完成 | 一致（测试）：导航/定位/搜索跳转测试 |
 | `useGridReports.ts` | 网格向外汇报：活动格、选区、样式、冻结、筛选、缩放、名称框/公式栏 | `app.rs` 渲染时直接读取 `ExcelState` | 替代 | 一致（测试）：状态栏/公式栏/样式测试 |
 | `useHomeColumns.ts` | 首页四列列宽、拖拽调整、持久化与范围钳制 | `app.rs` `welcome_columns`、`PanelKind::HomeColumn`、`welcome.rs::details_header` | 完成 | 部分（测试）：列宽拖拽状态与持久化路径；未专项断言 |
-| `useHomeEntries.ts` | 首页数据：文件夹读取/搜索遍历、文件元数据、缺失/固定、分类与搜索过滤、四列排序 | `welcome.rs::collect_entries`、`app.rs` 最近/固定 | 完成：四列排序、文件夹只列目录+工作簿（另含 Markdown / HTML 文件）、递归搜索已补 | 部分（测试）：`welcome_sort_views_multi_select_history_and_trailing_search` |
+| `useHomeEntries.ts` | 首页数据：文件夹读取/搜索遍历、文件元数据、缺失/固定、分类与搜索过滤、四列排序 | `welcome.rs::collect_entries`、`app.rs` 最近/固定 | 完成：四列排序、文件夹列全部目录与文件（2026-12-31 起不限扩展名，偏离 SheetLens 的只列工作簿）、递归搜索匹配任意文件名已补 | 部分（测试）：`welcome_sort_views_multi_select_history_and_trailing_search`、`welcome_markdown_category_filters_home_rows` |
 | `useOpeners.ts` | 打开方式程序列表按扩展名缓存、失败回退空列表 | `ui/shell.rs::list_openers`（带缓存） | 完成 | 部分（测试）：解析单测 |
 | `usePanels.ts` | 面板开关与宽度：工作表列表/标签、焦点单元格、文件树显示；文件树/侧栏/搜索/标签行滚动条宽度拖拽与边界 | `app.rs` 状态 + `save_session` | 完成：欢迎侧栏/工作表侧栏/文件树/查找宽度与标签行滚动条宽度（⋮ 手柄拖动，最小 120px，上限保留标签条 96px）均可拖 | 一致（测试）：`sheet_bar_grip_drag_resizes_the_scrollbar`、`split_panes_drag_snaps_and_bars_exist` 等面板宽度测试 |
 | `useSearchPanel.ts` | 搜索面板打开/种子文本/聚焦信号/关闭状态 | `app.rs` find_*、`input.rs` | 完成 | 一致（测试） |
@@ -790,3 +790,9 @@
 - **解析器**：`drawing::parse` / `parse_with_theme` 不再接 `Grid`、不接触列宽；删除 `resolve_box` 等把 EMU 反推为单元格的逻辑；`drawing_link` 只用 `Grid::reach` 撑开 `layout.cols/rows`。
 - **渲染端**：`views/excel/shapes.rs` 的 `shape_doc_box` 与 `paint_shapes` 用自己实测的 `col_offsets/row_offsets` 解析锚点；`absoluteAnchor` 直接以 `col_x(0)/row_y(0)` + 像素坐标定位，按窗格滚动/冻结裁剪；`Grid` 不再参与任何画出来的几何。
 - **验证**：`cargo check -p peekpad --all-targets` 无警告；`cargo test -p peekpad-excel --lib drawing::` 31 通过（含 `anchors_a_sized_shape_to_its_cell_and_ext`、`an_absolute_anchor_carries_pixels_from_the_sheet_origin`、`a_two_cell_anchor_is_its_two_cells`、`a_grouped_shape_carries_the_groups_sized_anchor`、`a_nested_group_keeps_the_outer_sized_anchor` 及 `Grid::reach` 三条）。用 `dump_drawings` 忽略测试读取本机一份 17 张图片（全部为 `oneCellAnchor` + `grpSp`）的工作簿，解析结果为精确 `OneCell`（如 1202×801）；按 UI 实测列宽（col A=24px）与行偏移计算，其位置与 Excel COM 一致（如 1202×801 @ 24,2058）。未运行 `cargo test --workspace` 与 `cargo build --release`（按项目约定），未对该工作簿做实机目视截图。
+
+## 首页“全部”列出全部文件（2026-12-31）
+- **变更**：首页文件夹浏览（`home::entries::collect_entries`）与文件树（`home::tree::list_tree_directory`）不再按扩展名过滤，目录内的文件夹与文件全部列出；删除 `is_home_file`。分类 tab（表格/Markdown/HTML）仍按扩展名过滤，PDF/图片/文本/二进制只在“全部”下出现，种类列沿用 `kind_label`（工作簿/Markdown/HTML/PDF/图片/文件），点击后走 `peekpad-core` 的格式识别（文本、PDF、图片、未知二进制十六进制预览）。
+- **搜索口径统一**：文件夹内递归搜索（`walk_entries`）与文件树搜索（`walk_for_files`）由“只命中工作簿扩展名”改为命中名称包含关键字的任意文件，与列表口径一致；隐藏文件（`.notes.md` 等）现在也能搜到，但隐藏目录（`.git` 等）不递归，避免占满搜索预算；预算/深度/结果条数上限不变。
+- **测试**：`welcome_markdown_category_filters_home_rows` 改为断言 `.txt` 出现在“全部”，并新增文件夹内搜索 `note` 命中 `note.txt` 与 `notes.md`；`tree_search_finds_files_under_roots_with_relative_folder` 改为断言 `.txt` 可被文件树搜索命中。
+- **未验证**：本次未执行 `cargo check` / `cargo test`——当前环境 rustc 上限 1.94.1，而 `Cargo.lock` 中 `oo7@0.7.3` 要求 rustc 1.95（1.95 尚未发布到 rustup 镜像），且项目目标平台为 Windows；需在 Windows 开发机复核编译与上述无头测试。打开 PDF/图片/文本等“非三类”文件的实机点击路径亦未目视验证。

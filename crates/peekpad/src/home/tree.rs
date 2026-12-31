@@ -2,8 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use super::entries::{is_home_file, is_sheet_name};
-
 pub(crate) fn tree_root_label(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -49,8 +47,8 @@ pub(crate) struct SearchNode {
     pub files: Vec<TreeSearchHit>,
 }
 
-/// 列出文件夹一层：只列文件夹与工作簿，按 Explorer 顺序（文件夹在前，各自按名称大小写不敏感排序；
-/// 同 SheetLens `list_directory`）。
+/// 列出文件夹一层：列出全部文件夹与文件，按 Explorer 顺序（文件夹在前，各自按名称大小写不敏感排序；
+/// 与 SheetLens `list_directory` 的排序一致，但不按扩展名过滤）。
 pub fn list_tree_directory(path: &Path) -> Result<Vec<TreeEntry>, String> {
     let read = std::fs::read_dir(path).map_err(|error| error.to_string())?;
     let mut out: Vec<TreeEntry> = Vec::new();
@@ -60,9 +58,6 @@ pub fn list_tree_directory(path: &Path) -> Result<Vec<TreeEntry>, String> {
             continue;
         };
         let is_dir = meta.is_dir();
-        if !is_dir && !is_home_file(&name) {
-            continue;
-        }
         out.push(TreeEntry {
             path: entry.path(),
             name,
@@ -85,7 +80,7 @@ pub fn read_tree_node(path: &Path) -> TreeNode {
     }
 }
 
-/// 文件树搜索（同 SheetLens `search_tree`）：只命中工作簿扩展名，按所在文件夹、再按名称排序。
+/// 文件树搜索（同 SheetLens `search_tree`）：命中名称包含关键字的文件，按所在文件夹、再按名称排序。
 pub(crate) fn tree_search_results(roots: &[PathBuf], query: &str) -> Vec<TreeSearchHit> {
     let needle = query.trim().to_lowercase();
     if needle.is_empty() {
@@ -127,9 +122,6 @@ fn walk_for_files(
     let mut entries: Vec<(bool, String, PathBuf)> = Vec::new();
     for entry in read.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
         let Ok(meta) = entry.metadata() else {
             continue;
         };
@@ -141,8 +133,12 @@ fn walk_for_files(
             break;
         }
         if is_dir {
+            // 隐藏目录（.git 等）不递归：会占满搜索预算。
+            if name.starts_with('.') {
+                continue;
+            }
             walk_for_files(root, &path, needle, depth + 1, budget, out);
-        } else if is_sheet_name(&name) && name.to_lowercase().contains(needle) {
+        } else if name.to_lowercase().contains(needle) {
             let folder = path
                 .parent()
                 .map(|parent| {
@@ -219,9 +215,14 @@ mod tests {
     #[test]
     fn tree_search_finds_files_under_roots_with_relative_folder() {
         let root = fixture("search");
-        // 文件树搜索只命中工作簿扩展名（SheetLens walk_workbooks），普通文本不列出
+        // 文件树搜索命中任意扩展名的文件（不再局限于工作簿）
         let results = tree_search_results(std::slice::from_ref(&root), "NOTES");
-        assert!(results.is_empty());
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].name, "notes.txt");
+        assert_eq!(results[0].folder, "alpha");
+        let top = tree_search_results(std::slice::from_ref(&root), "top");
+        assert_eq!(top.len(), 1);
+        assert_eq!(top[0].folder, "");
 
         let deep = tree_search_results(std::slice::from_ref(&root), "deep");
         assert_eq!(deep.len(), 1);

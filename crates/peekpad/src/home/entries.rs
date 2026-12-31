@@ -33,20 +33,13 @@ pub(crate) fn collect_entries(app: &Peekpad, query: &str) -> Vec<EntryRow> {
             match std::fs::read_dir(folder) {
                 Ok(read) => {
                     for entry in read.flatten() {
-                        let path = entry.path();
-                        let name = entry.file_name().to_string_lossy().into_owned();
-                        let meta = entry.metadata().ok();
-                        let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
-                        if !is_dir && !is_home_file(&name) {
-                            continue;
-                        }
-                        paths.push(path);
+                        paths.push(entry.path());
                     }
                 }
                 Err(_) => app.welcome_entries_error.set(true),
             }
         } else {
-            // 首页搜索：在文件夹下方递归查找匹配的文件夹与工作簿（同 SheetLens search_directory）。
+            // 首页搜索：在文件夹下方递归查找名称匹配的文件夹与文件（同 SheetLens search_directory）。
             let mut budget = 4096usize;
             walk_entries(
                 folder,
@@ -215,11 +208,6 @@ pub(crate) fn is_html_name(name: &str) -> bool {
         .any(|ext| lower.ends_with(ext))
 }
 
-/// 文件夹浏览和递归搜索里列出的可查看文件：工作簿、Markdown、HTML。
-pub(crate) fn is_home_file(name: &str) -> bool {
-    is_sheet_name(name) || is_markdown_name(name) || is_html_name(name)
-}
-
 /// 首页详情表“种类”列：文件夹与各查看格式的显示名。
 fn kind_label(name: &str, is_dir: bool) -> String {
     if is_dir {
@@ -271,7 +259,7 @@ fn size_label(bytes: Option<u64>) -> String {
     }
 }
 
-/// 递归查找匹配名称的文件夹与工作簿（预算与深度上限同 SheetLens `search_directory`）。
+/// 递归查找名称匹配的文件夹与文件（预算与深度上限同 SheetLens `search_directory`）。
 fn walk_entries(
     dir: &Path,
     _root: &Path,
@@ -290,9 +278,6 @@ fn walk_entries(
     let mut entries: Vec<(bool, String, PathBuf)> = Vec::new();
     for entry in read.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
         let Ok(meta) = entry.metadata() else {
             continue;
         };
@@ -304,11 +289,15 @@ fn walk_entries(
             break;
         }
         if is_dir {
+            // 隐藏目录（.git 等）不递归：会占满搜索预算，且内容不是可查看文件。
+            if name.starts_with('.') {
+                continue;
+            }
             if name.to_lowercase().contains(needle) {
                 out.push(path.clone());
             }
             walk_entries(&path, _root, needle, depth + 1, budget, out);
-        } else if is_sheet_name(&name) && name.to_lowercase().contains(needle) {
+        } else if name.to_lowercase().contains(needle) {
             out.push(path);
         }
     }

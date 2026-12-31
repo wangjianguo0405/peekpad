@@ -1417,10 +1417,9 @@ fn welcome_markdown_category_filters_home_rows() {
     };
     let all = rows(&mut h);
     assert!(
-        all.contains(&xlsx) && all.contains(&md) && all.contains(&html),
-        "all category: {all:?}"
+        all.contains(&xlsx) && all.contains(&md) && all.contains(&html) && all.contains(&txt),
+        "all category lists every file: {all:?}"
     );
-    assert!(!all.contains(&txt), "non-viewer file hidden: {all:?}");
 
     h.view
         .update(&mut h.cx, |this, cx| this.welcome_set_category(WelcomeCategory::Markdown, cx));
@@ -1440,7 +1439,29 @@ fn welcome_markdown_category_filters_home_rows() {
     h.view
         .update(&mut h.cx, |this, cx| this.welcome_set_category(WelcomeCategory::All, cx));
     let all_again = rows(&mut h);
-    assert!(all_again.contains(&xlsx) && all_again.contains(&md) && all_again.contains(&html));
+    assert!(
+        all_again.contains(&xlsx)
+            && all_again.contains(&md)
+            && all_again.contains(&html)
+            && all_again.contains(&txt)
+    );
+
+    // 文件夹内搜索也匹配非工作簿文件（此前只命中工作簿扩展名）
+    let search_view = h.view.clone();
+    h.cx
+        .update_window(h.window, |_, window, cx| {
+            search_view.update(cx, |this, cx| {
+                let field = this.welcome_search.clone();
+                field.update(cx, |f, cx| f.set_value("note", window, cx));
+            });
+        })
+        .unwrap();
+    let note_rows = rows(&mut h);
+    assert_eq!(note_rows.len(), 2, "folder search: {note_rows:?}");
+    assert!(
+        note_rows.contains(&txt) && note_rows.contains(&md),
+        "folder search matches every file name: {note_rows:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -4461,7 +4482,7 @@ fn hover_tip_and_filter_value_search_state() {
 #[test]
 fn welcome_sort_views_multi_select_history_and_trailing_search() {
     let mut h = open_app();
-    // 首页进入一个文件夹：只列文件夹与工作簿（过滤普通文本）
+    // 首页进入一个文件夹：列出目录内全部文件夹与文件
     let root = std::env::temp_dir().join(format!("peekpad-welcome-ui-{}", std::process::id()));
     let sub = root.join("Sub");
     let _ = std::fs::remove_dir_all(&root);
@@ -4482,7 +4503,7 @@ fn welcome_sort_views_multi_select_history_and_trailing_search() {
             .collect();
         assert!(names.contains(&"Sub".to_owned()));
         assert!(names.contains(&"a.xlsx".to_owned()));
-        assert!(!names.contains(&"note.txt".to_owned()), "非工作簿不列出：{names:?}");
+        assert!(names.contains(&"note.txt".to_owned()), "所有文件都列出：{names:?}");
     });
 
     // 排序：点击表头按名称切换降序 / 大小
@@ -4509,7 +4530,7 @@ fn welcome_sort_views_multi_select_history_and_trailing_search() {
         this.welcome_select_all_visible(cx);
     });
     h.view.read_with(&h.cx, |app, _| {
-        assert_eq!(app.welcome_multi.len(), 3, "Sub 与 a.xlsx/b.xlsx 三项：{:?}", app.welcome_multi);
+        assert_eq!(app.welcome_multi.len(), 4, "Sub 与 a.xlsx/b.xlsx/note.txt 四项：{:?}", app.welcome_multi);
     });
     h.view.update(&mut h.cx, |this, cx| {
         this.start_welcome_marquee(0.0, 0.0, false, cx);
@@ -4518,7 +4539,7 @@ fn welcome_sort_views_multi_select_history_and_trailing_search() {
     });
     h.draw();
     h.view.read_with(&h.cx, |app, _| {
-        assert_eq!(app.welcome_multi.len(), 3, "框选命中全部可见行");
+        assert_eq!(app.welcome_multi.len(), 4, "框选命中全部可见行");
     });
 
     // 历史前进/后退
@@ -4569,7 +4590,7 @@ fn welcome_tree_locate_expands_and_settings_update_state() {
         assert!(app.tree_expanded.contains(&root));
         assert!(app.tree_expanded.contains(&nested));
     });
-    // 树搜索只命中工作簿扩展名
+    // 树搜索命中任意扩展名的文件
     h.cx
         .update_window(h.window, |_, window, cx| {
             h.view.update(cx, |this, cx| {
