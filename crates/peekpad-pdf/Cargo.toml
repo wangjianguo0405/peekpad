@@ -1,0 +1,8 @@
+[package]
+name = "peekpad-pdf"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+hayro.workspace = true

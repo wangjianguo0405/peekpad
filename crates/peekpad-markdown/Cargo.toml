@@ -1,0 +1,8 @@
+[package]
+name = "peekpad-markdown"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+pulldown-cmark.workspace = true

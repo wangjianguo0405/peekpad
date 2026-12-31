@@ -1,0 +1,16 @@
+[package]
+name = "peekpad-excel"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+calamine.workspace = true
+chrono.workspace = true
+quick-xml.workspace = true
+regex.workspace = true
+serde.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

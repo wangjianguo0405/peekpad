@@ -1,0 +1,27 @@
+[package]
+name = "peekpad"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+gpui-component.workspace = true
+gpui-base.workspace = true
+gpui-kit-assets.workspace = true
+image.workspace = true
+lucide-static-svg.workspace = true
+peekpad-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_UI_WindowsAndMessaging"] }
+raw-window-handle.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+zip.workspace = true

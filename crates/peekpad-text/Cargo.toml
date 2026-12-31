@@ -1,0 +1,9 @@
+[package]
+name = "peekpad-text"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+chardetng.workspace = true
+encoding_rs.workspace = true

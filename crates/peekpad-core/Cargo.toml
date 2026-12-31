@@ -1,0 +1,12 @@
+[package]
+name = "peekpad-core"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+image.workspace = true
+peekpad-excel.workspace = true
+peekpad-markdown.workspace = true
+peekpad-pdf.workspace = true
+peekpad-text.workspace = true

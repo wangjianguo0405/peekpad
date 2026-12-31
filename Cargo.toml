@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/peekpad"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+# 通用桌面 UI 组件库（Longbridge gpui-kit 的样式组件层；钉 gpui 0.3.0）与内置 Lucide 资产
+gpui-component = { version = "1.1.0", features = ["syntect"] }
+# gpui-component 的底层树/滚动组件（文件树用无内建滚动条的 Tree，自管右侧滚动条）
+gpui-base = "1.1.0"
+gpui-kit-assets = { version = "1.1.0", features = ["bundled"] }
+
+peekpad-pdf = { path = "crates/peekpad-pdf" }
+
+# 图标：官方 Lucide 图标集静态数据（与 sheet-lens 的 lucide-react 同源）
+lucide-static-svg = { version = "1.94.0", default-features = false, features = ["svg"] }
+
+# PDF 光栅化（纯 Rust）与图片尺寸读取
+hayro = "0.10.0"
+image = { version = "0.25.10", default-features = false }
+
+peekpad-core = { path = "crates/peekpad-core" }
+peekpad-excel = { path = "crates/peekpad-excel" }
+peekpad-markdown = { path = "crates/peekpad-markdown" }
+peekpad-text = { path = "crates/peekpad-text" }
+
+# Windows 注册表：右键“打开方式”枚举本机注册的工作簿程序（与 SheetLens 同版本）
+winreg = "=0.56.0"
+
+# 多窗口与跨窗口拖拽：原生 HWND、全局光标与窗口命中（版本与 gpui_platform_windows 一致）
+windows = "0.62"
+raw-window-handle = "0.6"
+
+# peekpad-excel：解析相关依赖与 sheet-lens 同版本，避免移植后的解析行为出现偏差
+# （sheet-lens 锁的 serde 1.0.229 已被 yank，这里用最新的 1.0.230）
+calamine = { version = "=0.36.1", features = ["dates"] }
+chrono = "=0.4.45"
+quick-xml = "=0.41.0"
+regex = "=1.13.2"
+zip = "=8.6.0"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+
+# peekpad-text / peekpad-markdown
+chardetng = "1.0.0"
+encoding_rs = "0.8.44"
+pulldown-cmark = "0.13.6"
