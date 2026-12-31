@@ -196,6 +196,34 @@ mod tests {
 
     #[test]
     fn decodes_percent_escapes_in_sheet_names() {
-        assert_eq!(parse_location("'a%20b'!B2", "現在"), Some(("a b".to_owned(), 1, 1)));
+        use std::io::{Cursor, Write};
+        use zip::write::SimpleFileOptions;
+        use zip::{CompressionMethod, ZipWriter};
+
+        // Percent escapes are decoded on the hyperlink target before parse_location,
+        // so exercise read_hyperlinks rather than passing an encoded string straight
+        // to parse_location (which would also double-decode in production).
+        let mut buffer = Cursor::new(Vec::new());
+        {
+            let mut zip = ZipWriter::new(&mut buffer);
+            let options =
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+            zip.start_file("xl/worksheets/_rels/sheet1.xml.rels", options)
+                .unwrap();
+            zip.write_all(
+                br##"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#'a%20b'!B2" TargetMode="External"/></Relationships>"##,
+            )
+            .unwrap();
+            zip.finish().unwrap();
+        }
+        buffer.set_position(0);
+        let mut archive = zip::ZipArchive::new(buffer).unwrap();
+        let sheet_xml = r#"<worksheet><hyperlinks><hyperlink ref="A1" location="'a%20b'!B2"/><hyperlink ref="A2" r:id="rId1"/></hyperlinks></worksheet>"#;
+        let links = read_hyperlinks(&mut archive, "xl/worksheets/sheet1.xml", sheet_xml, "現在");
+        assert_eq!(links.len(), 2);
+        for link in &links {
+            assert_eq!(link.sheet.as_deref(), Some("a b"));
+            assert_eq!((link.to_row, link.to_col), (Some(1), Some(1)));
+        }
     }
 }
